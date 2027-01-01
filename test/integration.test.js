@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server-core');
 const { loadConfig } = require('../config');
-const { prepare, DuplicateMemberships } = require('../models/prepare');
+const { prepare, DuplicateMemberships, InvalidMemberships } = require('../models/prepare');
 const Subscription = require('../models/Subscription');
 const Log = require('../models/Log');
 const { createApp } = require('../routes/api');
@@ -93,7 +93,7 @@ const create = '/create-subscription',
 test('startup backfills the primary guild only, preserves fields and creates a unique index', async () => {
   const raw = { ...identity, active: true, expiresAt: null, lifetime: true, oldField: 10 };
   await Subscription.collection.insertOne(raw);
-  await Subscription.create({ ...identity, guildId: second });
+  await Subscription.create({ ...identity, guildId: second, lifetime: true });
   assert.equal(await prepare(guildId), 1);
   assert.equal(await prepare(guildId), 0);
   const row = await Subscription.collection.findOne({ _id: raw._id });
@@ -101,6 +101,16 @@ test('startup backfills the primary guild only, preserves fields and creates a u
   assert.equal(row.guildId, guildId);
   assert.equal(await Subscription.countDocuments({ guildId: second }), 1);
   await assert.rejects(Subscription.create({ ...identity, guildId }), { code: 11000 });
+});
+test('ambiguous legacy expiries fail before backfill', async () => {
+  await Subscription.collection.insertOne({
+    ...identity,
+    active: true,
+    lifetime: false,
+    expiresAt: null,
+  });
+  await assert.rejects(prepare(guildId), InvalidMemberships);
+  assert.equal(await Subscription.countDocuments({ guildId: null }), 1);
 });
 test('duplicate upgrade fails before writing any legacy record', async () => {
   await Subscription.collection.insertOne({ ...identity });
@@ -116,6 +126,11 @@ test('public health, readiness, cache, CORS, dashboard and security headers', as
   const stats = await fetch(base + '/server-stats', { headers: { Origin: 'https://example.org' } });
   assert.equal(stats.headers.get('access-control-allow-origin'), 'https://example.org');
   assert.equal((await stats.json()).members, 5);
+  const options = await fetch(base + '/server-stats', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://example.org', 'Access-Control-Request-Method': 'GET' },
+  });
+  assert.equal(options.status, 204);
   const status = await fetch(base + '/bot-status', { headers: { Origin: 'https://example.com' } });
   assert.equal(status.headers.get('access-control-allow-origin'), null);
   assert.equal((await status.json()).latency, 5);

@@ -2,7 +2,7 @@ const { Client, GatewayIntentBits: I } = require('discord.js');
 const mongoose = require('mongoose');
 const { once } = require('node:events');
 const { loadConfig, ConfigError } = require('./config');
-const { prepare, DuplicateMemberships } = require('./models/prepare');
+const { prepare, DuplicateMemberships, InvalidMemberships } = require('./models/prepare');
 const { createMemberships } = require('./services/subscriptionService');
 const { createStats } = require('./services/statsService');
 const { rolesFor } = require('./discord/roles');
@@ -81,7 +81,11 @@ async function main() {
 }
 if (require.main === module)
   main().catch((error) => {
-    if (error instanceof ConfigError || error instanceof DuplicateMemberships)
+    if (
+      error instanceof ConfigError ||
+      error instanceof DuplicateMemberships ||
+      error instanceof InvalidMemberships
+    )
       logger.error(error.message);
     else logger.error('STARTUP_FAILED');
     process.exitCode = 1;

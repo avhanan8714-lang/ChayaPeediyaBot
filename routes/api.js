@@ -70,6 +70,7 @@ function createApp({ config, client, stats, memberships, dbReady = () => true })
     if (!req.guild) return res.status(404).json({ error: 'Unknown guild' });
     next();
   });
+  api.options(['/server-stats', '/bot-status'], publicCors);
   api.get('/server-stats', publicCors, (req, res) => res.json(stats.get(req.guild.id)));
   api.get('/bot-status', publicCors, (_req, res) =>
     res.json({ online: client.isReady(), latency: client.ws.ping, uptime: process.uptime() }),
@@ -93,10 +94,23 @@ function createApp({ config, client, stats, memberships, dbReady = () => true })
       if (!input.success) throw new RequestError(400, 'Invalid subscription fields');
       const subscription = await memberships.mutate(action, req.guild.id, input.data);
       const pending = subscription.pending;
+      const fields = [
+        '_id',
+        'guildId',
+        'discordId',
+        'roleId',
+        'createdAt',
+        'expiresAt',
+        'active',
+        'lifetime',
+        'pending',
+        '__v',
+      ];
+      const record = Object.fromEntries(fields.map((field) => [field, subscription[field]]));
       res.status(pending ? 202 : 200).json({
         success: true,
         pending,
-        ...(action === 'remove' ? { message: 'Subscription removed' } : { subscription }),
+        ...(action === 'remove' ? { message: 'Subscription removed' } : { subscription: record }),
       });
     });
   }

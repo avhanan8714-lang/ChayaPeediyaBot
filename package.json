@@ -12,7 +12,7 @@
     "dev": "node --watch --env-file-if-exists=.env index.js",
     "config:check": "node --env-file-if-exists=.env index.js --check",
     "test": "node --test",
-    "coverage": "node --experimental-test-coverage --test-coverage-exclude=\"test/**\" --test",
+    "coverage": "node --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=75 --test-coverage-exclude=\"test/**\" --test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

@@ -1,5 +1,5 @@
 // Stage only files required by the service. Never copy environment files.
-const { mkdirSync, cpSync, readdirSync } = require('node:fs');
+const { mkdirSync, cpSync, readdirSync, lstatSync } = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const target = path.resolve('dist');
@@ -21,7 +21,17 @@ for (const name of [
   'utils',
   'public',
 ]) {
-  cpSync(name, path.join(target, name), { recursive: true });
+  cpSync(name, path.join(target, name), {
+    recursive: true,
+    filter(file) {
+      const stat = lstatSync(file);
+      return (
+        stat.isDirectory() ||
+        (stat.isFile() && /\.(js|html|css)$/.test(file)) ||
+        ['package.json', 'package-lock.json'].includes(file)
+      );
+    },
+  });
 }
 for (const name of readdirSync(target, { recursive: true }).filter((n) => n.endsWith('.js'))) {
   execFileSync(process.execPath, ['--check', path.join(target, name)]);
