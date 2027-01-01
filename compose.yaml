@@ -1,0 +1,16 @@
+name: chaya
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: '3000'
+    ports:
+      - '127.0.0.1:${PORT:-3000}:3000'
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 25s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
