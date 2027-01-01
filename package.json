@@ -1,13 +1,17 @@
 {
   "name": "cp-backend",
   "private": true,
-  "version": "2.0.0-rc.1",
+  "license": "MIT",
+  "version": "2.0.0-rc.2",
   "description": "Self-hosted Discord membership, role and statistics service",
   "main": "index.js",
   "engines": {
     "node": ">=24.14.0"
   },
   "scripts": {
+    "setup": "node scripts/setup.js",
+    "demo": "node scripts/demo.js",
+    "test:browser": "node scripts/browser.js",
     "start": "node --env-file-if-exists=.env index.js",
     "dev": "node --watch --env-file-if-exists=.env index.js",
     "config:check": "node --env-file-if-exists=.env index.js --check",
@@ -19,6 +23,8 @@
     "build": "node scripts/build.js"
   },
   "dependencies": {
+    "@fontsource/nunito": "6.0.2",
+    "@napi-rs/canvas": "1.2.1",
     "cors": "2.8.6",
     "discord.js": "14.29.0",
     "express": "5.3.0",
@@ -28,10 +34,12 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "eslint": "10.17.0",
     "globals": "17.15.1",
     "mongodb-memory-server-core": "12.1.0",
+    "playwright-core": "1.66.1",
     "prettier": "3.10.3"
   }
 }
