@@ -1,17 +1,16 @@
 # Roadmap
 
-Priorities depend on testing and contributor availability. No dates are committed.
+## Candidate evaluation
 
-## Before 2.0
+- Verify live Discord permissions and event ordering on a dedicated guild. Measure rate limits and role repair under realistic load.
+- Exercise the hosted CI workflow and review deployment, branch protection and reporting settings. Complete [the release gates](docs/readiness.md).
+- Test welcome images with more scripts, voice features with different lobby permissions, and the dashboard with screen readers.
 
-Complete the [release checklist](docs/readiness.md). Exercise Discord permissions and restarts on a test guild. Test migration and rollback on a representative copy, review dependency alerts and confirm the license and reporting channels with the owner.
+## Future work
 
-## After the first stable release
+- Idempotency keys for payment integrations, member lookup and scoped, per-person dashboard sessions.
+- Configurable profile retention, member export and erasure tooling. Add bounded historical reporting beyond the current two weeks.
+- Voice room quotas per server, a manual orphan recovery tool and additional card templates.
+- Distributed job coordination before any multi-writer deployment.
 
-1. **Recoverable integrations** — add idempotency keys and a read-only membership lookup. Verify duplicate webhook deliveries cannot extend time twice.
-2. **Operational visibility** — expose paginated, access-controlled pending change details and retry age. Add retention controls and test exports and deletion.
-3. **Delegated administration** — evaluate Discord OAuth and per-person scopes, with revocation and an audit trail. Keep existing trusted integrations compatible.
-
-## Design discussions
-
-Evaluate temporary voice channel ownership and cleanup, opt-in leveling and achievements, localized welcome cards and historical analytics. Each needs a privacy policy, bounded storage, permissions tests and a graceful disable path. Multiple writer replicas would also require distributed coordination. These features are outside the current candidate.
+Proposals depend on operator feedback and testing. No dates are promised.

@@ -1,6 +1,21 @@
 # Changelog
 
-## 2.0.0-rc.1 · Unreleased
+## 2.0.0-rc.2 · Unreleased
+
+### Added
+
+- Server-specific temporary voice rooms, voice and message XP, private rank replies, six milestone badges and opt-in daily analytics.
+- Responsive dashboard, settings revisions and graphical welcome editor with independent text and image delivery.
+- Interactive setup, isolated demo, browser checks, synthetic migration and Docker persistence tests, and a static documentation site.
+- MIT licensing for project material and third-party notices.
+
+### Upgrade notes
+
+Keep API_SECRET for integrations. Add a separate ADMIN_SECRET for configuration, card previews and analytics. Additional guilds use adminSecret in GUILDS_JSON. The first dashboard save overrides environment command and welcome defaults for that guild. Activity tracking defaults off. Review retention and Discord permissions before enabling it.
+
+Back up all collections and stop the old writer before upgrading. Additional data includes profiles, tracked rooms, daily counters and settings revisions. Remove active temporary rooms safely before downgrading. Verify live behavior in staging before production.
+
+## 2.0.0-rc.1 · Local baseline
 
 Candidate for a major release under [Semantic Versioning](https://semver.org/). Existing endpoint names remain available for the primary guild.
 

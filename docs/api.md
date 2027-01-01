@@ -49,3 +49,16 @@ Sync returns `{success,result}` with counts `synced`, `repaired` (role changes),
 Errors normally contain `{"error":"message"}`. Expect 400 for invalid input, 401 for missing or wrong credentials, 403 for a forbidden role, 404 for missing membership or guild, 409 for overlapping sweeps, 413 for oversized JSON, 415 for unsupported encoding, 429 for rate limits, 500 for unexpected service failures and 503 for unavailable dependencies.
 
 Limits per source IP per minute across guilds are 180 application requests, 45 protected requests including failed authentication and 3 authenticated sync requests. Health and readiness are exempt. Counters are in memory and reset on restart. Respect `Retry-After`. Keep a proxy-level limit as well.
+
+## Dashboard endpoints
+
+Use the same guild prefix and bearer header. An administrator key also has integration access. An integration key alone cannot access the endpoints below. The summary additionally returns `admin` (boolean) and `name`. The public server-stats endpoint returns 403 when public counts are disabled.
+
+| Method and path    | Input and output                                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET /settings      | Returns `{revision,modules}` with no secrets.                                                                                                      |
+| PUT /settings      | Send the complete object from GET, retaining revision. Returns the updated revision, modules and commandsSynced flag. 10 writes per minute per IP. |
+| POST /card-preview | Send the full modules object for a preview. Returns a 1000 × 400 PNG for a sample member. No settings are written.                                 |
+| GET /analytics     | Returns `{days}`, empty when disabled or 14 chronological UTC rows with date, messages, minutes, joins and leaves.                                 |
+
+Use [module settings](configuration.md#per-server-modules) and [the strict schema](../services/settings.js) for field names and ranges. A stale revision returns 409. Reload before merging another administrator's changes. A false commandsSynced flag means the settings were saved, but Discord registration must be retried after permissions or connectivity are fixed.

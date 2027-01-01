@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Chaya Peediya Bot · Self-hosting guide</title>
+    <meta
+      name="description"
+      content="Try a self-hosted Discord bot for memberships, voice channels, welcome images and community insights."
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f7f8f3;
+        color: #163a32;
+        font:
+          1.05rem/1.6 system-ui,
+          sans-serif;
+      }
+      main,
+      nav {
+        width: min(92%, 1060px);
+        margin: auto;
+      }
+      nav {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 24px 0;
+        border-bottom: 1px solid #cbd8d1;
+      }
+      header {
+        padding: 4rem 0 1.4rem;
+        max-width: 820px;
+      }
+      h1 {
+        font-size: clamp(2.6rem, 6vw, 5rem);
+        letter-spacing: -0.055em;
+        line-height: 1.06;
+        margin: 0;
+      }
+      a {
+        color: #115e4d;
+        font-weight: 650;
+      }
+      img {
+        width: 100%;
+        height: auto;
+        border-radius: 18px;
+        border: 1px solid #d2ded7;
+      }
+      pre {
+        background: #123b33;
+        color: white;
+        padding: 1.3rem;
+        overflow: auto;
+        border-radius: 15px;
+      }
+      section {
+        padding-bottom: 36px;
+      }
+      ol {
+        padding-left: 22px;
+      }
+      li {
+        margin: 0.6em 0;
+      }
+      footer {
+        padding: 2rem 0;
+        border-top: 1px solid #d2ded7;
+      }
+      a:focus-visible {
+        outline: 3px solid #ae5800;
+        outline-offset: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <strong>Chaya Peediya</strong
+      ><a href="https://github.com/avhanan8714-lang/ChayaPeediyaBot">GitHub repository</a>
+    </nav>
+    <main>
+      <header>
+        <h1>Run your own Discord community tools.</h1>
+        <p>
+          Manage membership roles, temporary voice channels, welcome cards and member progress.
+          Choose the modules you need for each server.
+        </p>
+        <p>2.0.0-rc.2 · Release candidate · MIT</p>
+      </header>
+      <section>
+        <h2>Explore a local demo</h2>
+        <p>
+          Install Node.js 24.14+ and Git. Run these commands after the candidate is merged into the
+          default branch.
+        </p>
+        <pre
+          role="region"
+          tabindex="0"
+          aria-label="Quick start commands"
+        ><code>git clone https://github.com/avhanan8714-lang/ChayaPeediyaBot.git
+cd ChayaPeediyaBot
+npm ci --ignore-scripts
+npm run demo</code></pre>
+        <p>
+          Visit <a href="http://127.0.0.1:3100">the demo on your computer</a>. It uses a temporary
+          MongoDB database and simulated Discord events. The first run may download MongoDB. Stop
+          with Ctrl+C.
+        </p>
+        <img
+          src="dashboard.png"
+          alt="Local demo dashboard showing sample membership and activity data"
+        />
+      </section>
+      <section>
+        <h2>Set up a server</h2>
+        <ol>
+          <li>
+            Follow the
+            <a
+              href="https://github.com/avhanan8714-lang/ChayaPeediyaBot/blob/main/docs/installation.md"
+              >installation and upgrade guide</a
+            >. Start with a test server and dedicated MongoDB database.
+          </li>
+          <li>
+            Run <code>npm run setup</code>, then <code>npm run config:check</code> and
+            <code>npm start</code>.
+          </li>
+          <li>
+            Sign in at <code>/admin/</code> on your own service. Enable modules individually. Never
+            enter secrets on this documentation site.
+          </li>
+        </ol>
+        <img
+          src="studio.png"
+          loading="lazy"
+          alt="Welcome studio and preview with simulated member Mira"
+        />
+      </section>
+      <section>
+        <h2>Reference</h2>
+        <p>
+          <a
+            href="https://github.com/avhanan8714-lang/ChayaPeediyaBot/blob/main/docs/configuration.md"
+            >Settings and permissions</a
+          >
+          ·
+          <a href="https://github.com/avhanan8714-lang/ChayaPeediyaBot/blob/main/docs/api.md"
+            >REST API</a
+          >
+          ·
+          <a
+            href="https://github.com/avhanan8714-lang/ChayaPeediyaBot/blob/main/docs/troubleshooting.md"
+            >Troubleshooting</a
+          >
+          ·
+          <a href="https://github.com/avhanan8714-lang/ChayaPeediyaBot/blob/main/CONTRIBUTING.md"
+            >Contributing</a
+          >
+        </p>
+      </section>
+      <footer>
+        Chaya Peediya Bot contributors ·
+        <a href="https://github.com/avhanan8714-lang/ChayaPeediyaBot/blob/main/SECURITY.md"
+          >Security policy</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

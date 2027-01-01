@@ -3,7 +3,7 @@
 ## Prepare Discord
 
 1. In the [Developer Portal](https://discord.com/developers/applications) create a separate bot for staging. Enable **Server Members Intent** and **Presence Intent**. Message Content isn't needed.
-2. Install the bot into a test guild using the bot and applications.commands scopes. Grant **Manage Roles** and place its highest role above the dedicated membership roles. Never give it Administrator. For optional welcomes grant View Channel and Send Messages there. For timeouts grant Moderate Members. Review [Discord permissions](https://docs.discord.com/developers/topics/permissions) including channel overrides.
+2. Install the bot into a test guild using the bot and applications.commands scopes. Grant **Manage Roles** and place its highest role above the dedicated membership roles. Never give it Administrator. For optional welcomes grant View Channel and Send Messages there. For image welcomes also grant Attach Files. For timeouts grant Moderate Members. Temporary rooms need Manage Channels, Move Members, View Channel and Connect for the lobby and its category. Use a dedicated voice lobby with conservative overrides. Review [Discord permissions](https://docs.discord.com/developers/topics/permissions) including channel overrides.
 3. Enable Developer Mode in Discord, copy the server ID and membership role IDs. Inspect each role's permissions and any access granted by other bots. Keep staff and membership roles separate.
 
 ## Upgrade from 1.x
@@ -16,13 +16,13 @@ Update integrations to handle 202, strict JSON and role authorization. Replace w
 
 ## Local development
 
-Use Node 24.14+ with npm and MongoDB 8.x. In a checkout of the candidate run `npm ci --ignore-scripts`. Copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`). Fill in [configuration](configuration.md). Use a database-scoped readWrite account. Run `npm run config:check`, then `npm run dev` for watch mode or `npm start`. Validation checks syntax locally. Connectivity and migration begin at startup.
+Use Node 24.14+ with npm and MongoDB 8.x. In a checkout of the candidate run `npm ci --ignore-scripts`. Run `npm run setup` in an interactive terminal. It hides secret input and writes fresh, separate integration and administrator keys to a new `.env`. It leaves existing files alone. For manual setup copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`). Fill in [configuration](configuration.md). Use a database-scoped readWrite account. Run `npm run config:check`, then `npm run dev` for watch mode or `npm start`. Validation checks syntax locally. Connectivity and migration begin at startup.
 
-Check `GET /health` for HTTP liveness and `GET /ready` for MongoDB, gateway and configured guild availability. Verify bot permissions separately in a test channel. Use `/admin/` only on localhost or a trusted HTTPS origin. Disconnect after use.
+Check `GET /health` for HTTP liveness and `GET /ready` for MongoDB, gateway and configured guild availability. For the dashboard sign in with ADMIN_SECRET. Existing API_SECRET integrations cannot change module settings. Verify bot permissions separately in a test channel. Use `/admin/` only on localhost or a trusted HTTPS origin. Disconnect after use.
 
 ## Docker Compose
 
-Use a current Docker Engine with Compose v2 or later. Run commands from the repository root with a private `.env` file. Use single quotes around values containing dollar signs to avoid interpolation. Keep secrets out of shell history and build arguments.
+For the bundled MongoDB image on x86-64, enable CPU AVX support in the host or VM. Use a current Docker Engine with Compose v2 or later. Run commands from the repository root with a private `.env` file. Use single quotes around values containing dollar signs to avoid interpolation. Keep secrets out of shell history and build arguments.
 
 **Existing MongoDB.** Set a URI reachable from inside the container. Loopback inside the app refers to the app itself. Run `docker compose up -d --build`.
 

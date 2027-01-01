@@ -30,3 +30,11 @@ db.subscriptions.aggregate([
 ```
 
 Use event names and timestamps when requesting help. Remove IDs, connection strings, headers and tokens. See [security reporting](../SECURITY.md).
+
+## Candidate checks
+
+If Docker reports exit 132 at MongoDB startup, confirm the x86-64 guest exposes the AVX flag. Review CPU compatibility before proceeding. The bundled probe checks that MongoDB is serving as PID 1 and answers a ping. Give emulated hosts time to finish startup.
+
+For a missing dashboard module, confirm you signed in with ADMIN_SECRET. When changing online settings, check both application permissions and channel overrides. If a move fails, verify Manage Channels, Move Members and Connect. If voice points do not increase, check the number of eligible humans and wait a full sample interval.
+
+A card preview requires a browser that can display PNG blob URLs. Keep the application's Content Security Policy intact at your reverse proxy. If Discord cannot receive a previewed image, check Attach Files and Send Messages on the configured channel.

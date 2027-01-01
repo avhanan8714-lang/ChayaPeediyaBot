@@ -39,7 +39,7 @@ A role change can succeed just before a database or network failure. The next at
 
 ## Data and privacy
 
-`subscriptions` retains the original fields and adds guildId and pending. Indexes support identity, active expiry and pending lookups. `logs` keeps action, optional guild/member/role information and timestamps. No automatic retention rule is applied to existing user data. Operators should define access, export and deletion schedules, including backups. `configs` is preserved for compatibility and does not grant authority. Environment configuration is authoritative. Stats are approximate current observations. No message content or analytics history is stored.
+`subscriptions` retains the original fields and adds guildId and pending. Indexes support identity, active expiry and pending lookups. `logs` keeps action, optional guild/member/role information and timestamps. No automatic retention rule is applied to existing user data. Operators should define access, export and deletion schedules, including backups. `configs.modules` and `revision` store validated settings with optimistic concurrency. Earlier config fields are retained. Environment variables control guild enrollment, credentials and role allowlists. Gateway counts are approximate. Daily aggregates contain counts only. Member progress stores XP, milestones, IDs and cooldown timestamps. Message content is never requested or saved. Tracked temporary room IDs let the worker recover after a restart.
 
 ## Extension points
 
