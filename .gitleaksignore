@@ -1,0 +1,2 @@
+# Synthetic member ID in the first integration test fixture, not an application credential.
+3ccdc0f131fcb957007696b4354d47534118e178:test/integration.test.js:discord-client-id:19

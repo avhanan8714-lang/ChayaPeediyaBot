@@ -1,68 +1,103 @@
-require('dotenv').config();
-const { Client, GatewayIntentBits } = require('discord.js');
-const express = require('express');
+const { Client, GatewayIntentBits: I } = require('discord.js');
 const mongoose = require('mongoose');
-const cors = require('cors');
-
-const statsService = require('./services/statsService');
-const expiryService = require('./services/expiryService');
+const { once } = require('node:events');
+const { loadConfig, ConfigError } = require('./config');
+const { prepare, DuplicateMemberships, InvalidMemberships } = require('./models/prepare');
+const { createMemberships } = require('./services/subscriptionService');
+const { createStats } = require('./services/statsService');
+const { rolesFor } = require('./discord/roles');
+const { createApp } = require('./routes/api');
+const { bindEvents } = require('./events');
+const { createSettings } = require('./services/settings');
+const { createRooms } = require('./services/rooms');
+const { createActivity } = require('./services/activity');
+const community = require('./models/Community');
 const logger = require('./utils/logger');
-const apiRoutes = require('./routes/api');
 
-// --- INITIALIZE DISCORD CLIENT ---
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildPresences,
-    GatewayIntentBits.GuildVoiceStates
-  ]
-});
-
-client.once('ready', async () => {
-  console.log(`[Discord Bot] Logged in as ${client.user.tag}`);
-  
-  // Initialize services that depend on the client being ready
-  statsService.init(client);
-  expiryService.init(client);
-  
-  await logger.log('BOT_STARTED', null, 'Discord bot and background services started.');
-});
-
-// Handle errors gracefully
-client.on('error', (err) => logger.error(`Discord Client Error: ${err.message}`));
-
-// --- INITIALIZE EXPRESS SERVER ---
-const app = express();
-app.use(cors());
-app.use(express.json());
-
-// API Routes
-app.use('/', apiRoutes(client));
-
-// Basic Health Check
-app.get('/health', (req, res) => res.send('OK'));
-
-// --- CONNECT TO DATABASE AND START ---
-const PORT = process.env.PORT || 3000;
-
-async function start() {
+async function start(config) {
+  mongoose.connection.on('error', () => logger.error('DATABASE_ERROR'));
+  const client = new Client({
+    intents: [I.Guilds, I.GuildMessages, I.GuildMembers, I.GuildPresences, I.GuildVoiceStates],
+    allowedMentions: { parse: [] },
+  });
+  const settings = createSettings(config);
+  const services = {
+    settings,
+    rooms: createRooms(settings),
+    activity: createActivity(settings),
+    client,
+    config,
+    stats: createStats(client),
+    memberships: createMemberships(config.guilds, rolesFor(client)),
+    dbReady: () => mongoose.connection.readyState === 1,
+  };
+  let server,
+    unbind,
+    stopping = false;
+  async function shutdown() {
+    if (stopping) return;
+    stopping = true;
+    logger.info('STOPPING');
+    const timeout = setTimeout(() => process.exit(1), 20000).unref();
+    try {
+      await Promise.all([
+        unbind?.(),
+        new Promise((resolve) => (server?.listening ? server.close(resolve) : resolve())),
+      ]);
+      await client.destroy();
+      await mongoose.disconnect();
+      clearTimeout(timeout);
+    } catch {
+      logger.error('SHUTDOWN_FAILED');
+      process.exitCode = 1;
+    }
+  }
+  let stage = 'DATABASE_CONNECT';
   try {
-    await mongoose.connect(process.env.MONGO_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true
+    await mongoose.connect(config.uri, { serverSelectionTimeoutMS: 10000 });
+    mongoose.set('bufferCommands', false);
+    stage = 'MEMBERSHIP_MIGRATION';
+    if (await prepare(config.primary)) logger.info('LEGACY_MEMBERSHIPS_MIGRATED', config.primary);
+    stage = 'GUILD_SETTINGS';
+    await Promise.all([settings.init(), ...Object.values(community).map((model) => model.init())]);
+    stage = 'DISCORD_LOGIN';
+    unbind = bindEvents(services);
+    await client.login(config.token);
+    stage = 'HTTP_LISTEN';
+    server = createApp(services).listen(config.port, config.host);
+    await once(server, 'listening');
+    server.on('error', () => {
+      logger.error('HTTP_ERROR');
+      process.exitCode = 1;
+      void shutdown();
     });
-    console.log('[MongoDB] Connected to Atlas');
-
-    client.login(process.env.BOT_TOKEN);
-
-    app.listen(PORT, () => {
-      console.log(`[Express] Server running on port ${PORT}`);
-    });
-  } catch (err) {
-    console.error('Critical Error during startup:', err);
-    process.exit(1);
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
+    logger.info('HTTP_LISTENING');
+    return shutdown;
+  } catch (e) {
+    logger.error(stage + '_FAILED');
+    await shutdown();
+    throw e;
   }
 }
-
-start();
+async function main() {
+  const config = loadConfig();
+  if (process.argv.includes('--check')) {
+    logger.info('CONFIG_VALID');
+    return;
+  }
+  await start(config);
+}
+if (require.main === module)
+  main().catch((error) => {
+    if (
+      error instanceof ConfigError ||
+      error instanceof DuplicateMemberships ||
+      error instanceof InvalidMemberships
+    )
+      logger.error(error.message);
+    else logger.error('STARTUP_FAILED');
+    process.exitCode = 1;
+  });
+module.exports = { start };

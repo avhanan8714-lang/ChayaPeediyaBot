@@ -1,0 +1,19 @@
+name: Feature request
+description: Propose a change for server administrators or developers
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Who needs this and what are they trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: Proposed behavior and how to verify it
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Permissions, privacy, migration and alternatives

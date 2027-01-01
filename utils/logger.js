@@ -1,18 +1,23 @@
 const Log = require('../models/Log');
-
-const logger = {
-  async log(action, discordId, details) {
-    console.log(`[${new Date().toISOString()}] ${action} | User: ${discordId || 'N/A'} | ${details}`);
-    try {
-      await Log.create({ action, discordId, details });
-    } catch (err) {
-      console.error('Failed to save log to database:', err);
-    }
-  },
-
-  async error(details, discordId = null) {
-    await this.log('ERROR', discordId, details);
+// Log only controlled event names and IDs. Driver and HTTP errors may contain secrets.
+function write(level, event, guildId, discordId) {
+  console[level](
+    JSON.stringify({ time: new Date().toISOString(), level, event, guildId, discordId }),
+  );
+}
+const error = (event, guildId) => write('error', event, guildId);
+const info = (event, guildId) => write('info', event, guildId);
+async function audit(action, { guildId, discordId, roleId } = {}) {
+  write('info', action, guildId, discordId);
+  try {
+    await Log.create({
+      action,
+      guildId,
+      discordId,
+      details: roleId ? 'Role ' + roleId : undefined,
+    });
+  } catch {
+    error('AUDIT_WRITE_FAILED', guildId);
   }
-};
-
-module.exports = logger;
+}
+module.exports = { error, info, audit };

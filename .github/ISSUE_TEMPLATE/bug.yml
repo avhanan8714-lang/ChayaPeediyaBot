@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a reproducible problem with the bot, API or deployment
+body:
+  - type: markdown
+    attributes:
+      value: For vulnerabilities follow SECURITY.md privately. Remove credentials, IDs and user data.
+  - type: input
+    id: environment
+    attributes:
+      label: Revision, runtime, MongoDB version and deployment method
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps using sample data
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual outcomes, including sanitized event names
+    validations:
+      required: true
