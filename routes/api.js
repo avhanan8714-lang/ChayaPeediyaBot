@@ -8,6 +8,9 @@ const { snowflake } = require('../config');
 const { RequestError } = require('../utils/errors');
 const logger = require('../utils/logger');
 const auth = require('./auth');
+const { register } = require('../commands');
+const { modules } = require('../services/settings');
+const { renderCard } = require('../services/card');
 const Subscription = require('../models/Subscription');
 
 const days = z
@@ -37,7 +40,15 @@ function limiter(limit) {
     message: { error: 'Rate limit exceeded' },
   });
 }
-function createApp({ config, client, stats, memberships, dbReady = () => true }) {
+function createApp({
+  config,
+  client,
+  stats,
+  memberships,
+  settings,
+  activity,
+  dbReady = () => true,
+}) {
   const app = express();
   app.disable('x-powered-by');
   if (config.proxy) app.set('trust proxy', config.proxy);
@@ -46,6 +57,7 @@ function createApp({ config, client, stats, memberships, dbReady = () => true })
       contentSecurityPolicy: {
         directives: {
           'upgrade-insecure-requests': null,
+          'img-src': ["'self'", 'blob:'],
           'script-src': ["'self'"],
           'style-src': ["'self'"],
           'frame-ancestors': ["'none'"],
@@ -71,11 +83,50 @@ function createApp({ config, client, stats, memberships, dbReady = () => true })
     next();
   });
   api.options(['/server-stats', '/bot-status'], publicCors);
-  api.get('/server-stats', publicCors, (req, res) => res.json(stats.get(req.guild.id)));
+  api.get('/server-stats', publicCors, (req, res) => {
+    if (settings && !settings.get(req.guild.id).publicStats)
+      throw new RequestError(403, 'Public counts disabled');
+    res.json(stats.get(req.guild.id));
+  });
   api.get('/bot-status', publicCors, (_req, res) =>
     res.json({ online: client.isReady(), latency: client.ws.ping, uptime: process.uptime() }),
   );
   api.use(limiter(45), auth, express.json({ limit: '8kb', inflate: false }));
+  function admin(req, res, next) {
+    if (!req.isAdmin || !settings) throw new RequestError(403, 'An administrator key is required');
+    next();
+  }
+  api.get('/settings', admin, (req, res) => res.json(settings.read(req.guild.id)));
+  api.put('/settings', admin, limiter(10), async (req, res) => {
+    const id = req.guild.id;
+    const saved = await settings.save(id, req.body);
+    await logger.audit('SETTINGS_UPDATED', { guildId: id });
+    let commandsSynced = true;
+    try {
+      await register(client.guilds.cache.get(id), saved.modules);
+    } catch {
+      commandsSynced = false;
+      logger.error('COMMAND_REGISTRATION_FAILED', id);
+    }
+    res.json({ ...saved, commandsSynced });
+  });
+  api.post('/card-preview', admin, (req, res) => {
+    const input = modules.safeParse({
+      ...req.body,
+      temporaryVoice: false,
+      cards: false,
+      welcome: false,
+    });
+    if (!input.success) throw new RequestError(400, 'Invalid design');
+    res
+      .type('png')
+      .send(
+        renderCard(input.data, 'Mira', client.guilds.cache.get(req.guild.id)?.name || 'Tea House'),
+      );
+  });
+  api.get('/analytics', admin, async (req, res) =>
+    res.json({ days: await activity.history(req.guild.id) }),
+  );
   api.get('/summary', async (req, res) => {
     const guildId = req.guild.id;
     const [active, pending] = await Promise.all([
@@ -86,10 +137,19 @@ function createApp({ config, client, stats, memberships, dbReady = () => true })
       }),
       Subscription.countDocuments({ guildId, pending: true }),
     ]);
-    res.json({ guildId, active, pending, ...stats.get(guildId) });
+    res.json({
+      guildId,
+      active,
+      pending,
+      admin: req.isAdmin,
+      name: client.guilds.cache.get(guildId)?.name || 'Discord server',
+      ...stats.get(guildId),
+    });
   });
   for (const [action, schema] of Object.entries(schemas)) {
     api.post('/' + action + '-subscription', async (req, res) => {
+      if (action !== 'remove' && settings && !settings.get(req.guild.id).memberships)
+        throw new RequestError(403, 'Membership writes disabled');
       const input = schema.safeParse(req.body);
       if (!input.success) throw new RequestError(400, 'Invalid subscription fields');
       const subscription = await memberships.mutate(action, req.guild.id, input.data);

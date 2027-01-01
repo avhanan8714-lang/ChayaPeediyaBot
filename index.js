@@ -8,16 +8,23 @@ const { createStats } = require('./services/statsService');
 const { rolesFor } = require('./discord/roles');
 const { createApp } = require('./routes/api');
 const { bindEvents } = require('./events');
+const { createSettings } = require('./services/settings');
+const { createRooms } = require('./services/rooms');
+const { createActivity } = require('./services/activity');
+const community = require('./models/Community');
 const logger = require('./utils/logger');
 
 async function start(config) {
-  mongoose.set('bufferCommands', false);
   mongoose.connection.on('error', () => logger.error('DATABASE_ERROR'));
   const client = new Client({
-    intents: [I.Guilds, I.GuildMembers, I.GuildPresences, I.GuildVoiceStates],
+    intents: [I.Guilds, I.GuildMessages, I.GuildMembers, I.GuildPresences, I.GuildVoiceStates],
     allowedMentions: { parse: [] },
   });
+  const settings = createSettings(config);
   const services = {
+    settings,
+    rooms: createRooms(settings),
+    activity: createActivity(settings),
     client,
     config,
     stats: createStats(client),
@@ -48,8 +55,11 @@ async function start(config) {
   let stage = 'DATABASE_CONNECT';
   try {
     await mongoose.connect(config.uri, { serverSelectionTimeoutMS: 10000 });
+    mongoose.set('bufferCommands', false);
     stage = 'MEMBERSHIP_MIGRATION';
     if (await prepare(config.primary)) logger.info('LEGACY_MEMBERSHIPS_MIGRATED', config.primary);
+    stage = 'GUILD_SETTINGS';
+    await Promise.all([settings.init(), ...Object.values(community).map((model) => model.init())]);
     stage = 'DISCORD_LOGIN';
     unbind = bindEvents(services);
     await client.login(config.token);

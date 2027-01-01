@@ -4,6 +4,14 @@ const Subscription = require('../models/Subscription');
 const commands = [
   {
     data: new SlashCommandBuilder()
+      .setName('chaya-rank')
+      .setDescription('Check your XP, level and milestones'),
+    run(i, { activity }) {
+      return activity.rank(i.guildId, i.user.id);
+    },
+  },
+  {
+    data: new SlashCommandBuilder()
       .setName('chaya-stats')
       .setDescription('See member, presence and voice counts'),
     async run(i, { stats }) {
@@ -73,11 +81,33 @@ const commands = [
     },
   },
 ];
+function enabled(name, m, legacy = true) {
+  if (!m) return legacy && name !== 'chaya-rank';
+  return {
+    'chaya-stats': m.statsCommand,
+    'chaya-membership': m.membershipCommand,
+    'chaya-timeout': m.moderation,
+    'chaya-rank': m.messageXp || m.voiceXp || m.achievements,
+  }[name];
+}
+async function register(guild, m, legacy) {
+  if (!m && !legacy) return;
+  const existing = m ? await guild.commands.fetch() : [];
+  for (const { data } of commands) {
+    if (enabled(data.name, m, legacy)) await guild.commands.create(data);
+    else {
+      const entry = existing.find((c) => c.name === data.name && c.type === 1);
+      if (entry) await guild.commands.delete(entry.id);
+    }
+  }
+}
 async function handleCommand(i, services) {
   if (!i.isChatInputCommand() || !i.inCachedGuild() || !services.config.guilds.has(i.guildId))
     return;
   const command = commands.find((c) => c.data.name === i.commandName);
   if (!command) return;
+  if (!enabled(i.commandName, services.settings?.get(i.guildId)))
+    return i.reply({ content: 'This command is disabled.', flags: MessageFlags.Ephemeral });
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   try {
     await i.editReply(await command.run(i, services));
@@ -85,4 +115,4 @@ async function handleCommand(i, services) {
     await i.editReply('Command failed. Check bot permissions and try again.');
   }
 }
-module.exports = { commands, handleCommand };
+module.exports = { commands, handleCommand, register };

@@ -12,6 +12,7 @@ const guildSchema = z
     id: snowflake,
     roleIds: z.array(snowflake).min(1).max(100),
     apiSecret: key,
+    adminSecret: key.optional(),
     welcomeChannelId: snowflake.optional(),
     welcomeText: z.string().trim().min(1).max(1500).default('Welcome {user} to {server}!'),
   })
@@ -57,6 +58,7 @@ function loadConfig(env = process.env) {
     {
       id: env.GUILD_ID,
       apiSecret: env.API_SECRET,
+      adminSecret: env.ADMIN_SECRET || undefined,
       roleIds: csv(env.ROLE_IDS),
       welcomeChannelId: env.WELCOME_CHANNEL_ID || undefined,
       welcomeText: env.WELCOME_TEXT || undefined,
@@ -73,7 +75,8 @@ function loadConfig(env = process.env) {
   for (const field of ['id', 'apiSecret'])
     if (new Set(all.map((g) => g[field])).size !== all.length)
       throw new ConfigError('Guild IDs and API secrets must be unique');
-  if (all.some((g) => g.apiSecret === base.BOT_TOKEN))
+  const credentials = all.flatMap((g) => [g.apiSecret, g.adminSecret]).filter(Boolean);
+  if (new Set([base.BOT_TOKEN, ...credentials]).size !== credentials.length + 1)
     throw new ConfigError('Use separate bot and API credentials');
   return {
     token: base.BOT_TOKEN,
