@@ -1,53 +1,55 @@
-# Chaya Peediya Backend
+# Chaya Peediya
 
-Production-ready Node.js backend for Chaya Peediya. Combines an Express.js REST API and a Discord.js bot.
+![Node.js 24](https://img.shields.io/badge/Node.js-24-276749)
+![Database MongoDB](https://img.shields.io/badge/database-MongoDB-146044)
+![Release candidate](https://img.shields.io/badge/status-release_candidate-925005)
 
-## Features
-- **Live Server Counters:** Caches member, online, and voice stats every 30s.
-- **Membership Management:** API endpoints for creating, extending, and removing subscriptions.
-- **Role Automation:** Automatically assigns/removes Discord roles based on subscription status.
-- **Expiry System:** Background job checks for expired memberships every 5 minutes.
-- **Modular Structure:** Easy to maintain and scale.
-- **Security:** Secured with API Key (Authorization header).
+Self-hosted Discord memberships for communities that already have a website or back office. A trusted integration sets a member's entitlement. Chaya applies the Discord role, expires it when due and retries pending changes after outages.
 
-## Prerequisites
-- Node.js v16.11.0 or higher
-- MongoDB Atlas Database
-- Discord Bot Token with Server Members and Presence Intents enabled.
+- **Memberships** · Timed and lifetime roles, extensions, revocation and rejoin repair.
+- **Administration** · Per-guild keys, role allowlists, a browser overview and manual sync.
+- **Discord** · Optional welcome messages, private membership and statistics replies, and moderator timeouts.
+- **Operations** · JSON events, health probes, Docker Compose and an optional private MongoDB service.
 
-## Installation
+## Start locally
 
-1. Clone or download the `backend` folder.
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Configure environment variables:
-   - Copy `.env.example` to `.env`.
-   - Fill in your bot token, client ID, guild ID, MongoDB URI, and a secure API Secret.
+Use Node.js 24.14+ and a dedicated MongoDB database. Set up your bot and confirm the role hierarchy in the [installation guide](docs/installation.md). Upgrading from 1.x? **Back up your database and confirm `GUILD_ID` before first start.**
 
-4. Start the server:
-   ```bash
-   npm start
-   ```
+```sh
+npm ci --ignore-scripts
+cp .env.example .env
+# Fill in the private values, primary guild and role allowlist.
+npm run config:check
+npm start
+```
 
-## API Endpoints
+Check [readiness](http://127.0.0.1:3000/ready) and open the [local dashboard](http://127.0.0.1:3000/admin/). Use a single running replica. Keep guild keys on trusted systems.
 
-| Method | Endpoint | Description | Auth Required |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/server-stats` | Get live server statistics | No |
-| `GET` | `/bot-status` | Get bot status and latency | No |
-| `POST` | `/create-subscription` | Create/Update subscription and give role | Yes |
-| `POST` | `/extend-subscription` | Extend existing subscription | Yes |
-| `POST` | `/remove-subscription` | Remove role and disable subscription | Yes |
-| `POST` | `/sync-memberships` | Sync DB memberships with Discord roles | Yes |
+![Dashboard showing membership and Discord counters and the role sync control](docs/dashboard.png)
 
-## Security
-Add your `API_SECRET` to the `Authorization` header when calling protected endpoints from your PHP website.
+_Actual dashboard capture with simulated data._
 
-## Deployment on Render
-1. Create a new **Web Service** on Render.
-2. Connect your repository.
-3. Set **Environment Variables** in the Render dashboard.
-4. Set **Build Command**: `npm install`
-5. Set **Start Command**: `npm start`
+## How it works
+
+```mermaid
+flowchart LR
+  Website[Trusted integration] --> API[Express API]
+  Admin[Dashboard] --> API
+  API --> Service[Membership service]
+  Worker[Expiry and retries] --> Service
+  Service <--> DB[(MongoDB)]
+  Service --> Bot[Discord adapter]
+  Bot <--> Discord
+  Discord --> Events[Commands and joins]
+  Events --> Service
+```
+
+[Install and deploy](docs/installation.md) · [Configure](docs/configuration.md) · [HTTP API](docs/api.md) · [Architecture](docs/architecture.md) · [Troubleshoot](docs/troubleshooting.md)
+
+## Project status
+
+Local 2.0.0-rc.1 candidate. Review [verification and release gates](docs/readiness.md), [changes](CHANGELOG.md) and the [roadmap](ROADMAP.md). No billing processor is included. Subscription decisions come from your own integration.
+
+[Contribute](CONTRIBUTING.md) · [Conduct](CODE_OF_CONDUCT.md) · [Report security concerns](SECURITY.md)
+
+**Licensing is pending owner approval.** This repository has no license grant. MIT is the proposed choice.
