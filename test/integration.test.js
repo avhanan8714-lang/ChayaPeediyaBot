@@ -16,7 +16,7 @@ const { start } = require('../index');
 const guildId = '123456789012345678',
   second = '223456789012345678',
   roleId = '323456789012345678',
-  discordId = '423456789012345678';
+  discordId = String(BigInt(roleId) + 1n);
 const identity = { discordId, roleId },
   input = { ...identity, durationDays: '2' };
 const secret = () => randomBytes(32).toString('hex');
