@@ -14,9 +14,13 @@ services:
       - ./deploy/init-mongo.js:/docker-entrypoint-initdb.d/init.js:ro
     healthcheck:
       test:
-        ['CMD', 'mongosh', '--quiet', '--eval', "quit(db.adminCommand('ping').ok === 1 ? 0 : 1)"]
+        - CMD
+        - bash
+        - -ec
+        - |
+          grep -qx mongod /proc/1/comm && mongosh --quiet --eval "quit(db.adminCommand('ping').ok === 1 ? 0 : 1)"
       interval: 10s
-      timeout: 5s
+      timeout: 45s
       retries: 10
       start_period: 20s
 networks:

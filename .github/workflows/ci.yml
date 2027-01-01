@@ -30,10 +30,15 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact=100 --log-opts=--all .
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
+      - run: npm audit signatures
+      - run: npm sbom --omit=dev --sbom-format=cyclonedx > "$RUNNER_TEMP/sbom.json"
       - run: npm run lint
       - run: npm run format:check
       - run: npm run build
       - run: npm run coverage
+      - run: npm run test:browser
+        env:
+          CHAYA_BROWSER: chrome
   container:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -58,14 +63,15 @@ jobs:
             echo "ROLE_IDS=234567890123456789"
             echo "BOT_TOKEN=$(openssl rand -hex 32)"
             echo "API_SECRET=$(openssl rand -hex 32)"
+            echo "ADMIN_SECRET=$(openssl rand -hex 32)"
           } > .env
           docker compose config --quiet
           docker compose build app
           docker compose up --wait mongo
           docker compose run --rm --no-deps app node index.js --check
-          docker compose run --rm --no-deps app node -e "
-            const m=require('mongoose');
-            m.connect(process.env.MONGO_URI).then(()=>require('./models/prepare').prepare(process.env.GUILD_ID))
-              .then(()=>m.disconnect()).catch(()=>process.exit(1))"
+          docker compose run --rm -T --no-deps -e CHAYA_SMOKE=isolated app node - < scripts/container.cjs
+          docker compose restart mongo
+          docker compose up --wait mongo
+          docker compose run --rm -T --no-deps -e CHAYA_SMOKE=isolated -e VERIFY_RESTART=yes app node - < scripts/container.cjs
       - if: always()
         run: docker compose down --volumes
