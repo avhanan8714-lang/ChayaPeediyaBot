@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Memberships · Chaya Peediya</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="admin.js"></script>
+  </head>
+  <body>
+    <header><span aria-hidden="true">♨</span> Chaya Peediya</header>
+    <main>
+      <p class="label">Server administration</p>
+      <h1>Memberships</h1>
+      <p>Check subscription totals and retry Discord role changes.</p>
+      <form id="access" method="post" autocomplete="off">
+        <label
+          >Guild ID <input required name="guild" inputmode="numeric" pattern="[1-9][0-9]{16,19}"
+        /></label>
+        <label>API key <input type="password" name="key" autocomplete="off" required /></label>
+        <button>Load overview</button>
+      </form>
+      <p id="status" role="status">
+        Use a trusted device. The key stays in this tab until you disconnect or reload.
+      </p>
+      <section id="summary" hidden>
+        <h2 id="server"></h2>
+        <dl></dl>
+        <button id="refresh">Refresh totals</button>
+        <button id="sync">Sync roles</button>
+        <button id="disconnect">Disconnect</button>
+        <p>
+          Sync restores missing roles, removes expired roles and retries pending changes for this
+          server.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

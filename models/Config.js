@@ -6,8 +6,8 @@ const configSchema = new mongoose.Schema({
   settings: {
     type: Map,
     of: mongoose.Schema.Types.Mixed,
-    default: {}
-  }
+    default: {},
+  },
 });
 
 module.exports = mongoose.model('Config', configSchema);

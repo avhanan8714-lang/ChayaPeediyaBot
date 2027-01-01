@@ -1,0 +1,93 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f8f7f2;
+  color: #143c34;
+  font:
+    1rem/1.6 system-ui,
+    sans-serif;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 6vw;
+  border-bottom: 1px solid #ccd8ce;
+  font-weight: 700;
+}
+header span {
+  font-size: 1.8rem;
+}
+main {
+  width: min(90%, 64rem);
+  margin: 8vh auto;
+}
+h1 {
+  font-size: clamp(2.3rem, 6vw, 4rem);
+  letter-spacing: -0.05em;
+  margin: 0;
+  line-height: 1.15;
+}
+.label {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  font-weight: bold;
+  color: #895122;
+}
+form:not([hidden]),
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+  gap: 1rem;
+  margin: 2rem 0 1rem;
+}
+input,
+button,
+dl div {
+  font: inherit;
+  border: 1px solid #74887f;
+  border-radius: 0.5rem;
+  padding: 0.8rem;
+}
+input {
+  display: block;
+  width: 100%;
+  margin-top: 0.45rem;
+}
+button {
+  background: #135747;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover {
+  background: #0a3b33;
+}
+button:disabled {
+  opacity: 0.7;
+}
+:focus-visible {
+  outline: 3px solid #b4600c;
+  outline-offset: 3px;
+}
+dl div {
+  background: #fff;
+}
+dd {
+  font-size: 2.2rem;
+  margin: 0;
+  font-weight: 700;
+}
+h2 {
+  overflow-wrap: anywhere;
+}
+section button {
+  margin: 0.3rem 0;
+}
+#status {
+  color: #435d56;
+}

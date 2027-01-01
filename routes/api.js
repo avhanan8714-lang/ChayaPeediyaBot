@@ -1,80 +1,123 @@
 const express = require('express');
-const router = express.Router();
-const auth = require('./auth');
-const statsService = require('../services/statsService');
-const subscriptionService = require('../services/subscriptionService');
+const { rateLimit } = require('express-rate-limit');
+const helmet = require('helmet');
+const cors = require('cors');
+const path = require('node:path');
+const { z } = require('zod');
+const { snowflake } = require('../config');
+const { RequestError } = require('../utils/errors');
 const logger = require('../utils/logger');
+const auth = require('./auth');
+const Subscription = require('../models/Subscription');
 
-module.exports = (client) => {
-  // GET /server-stats (Public or Private depending on preference, usually public for PHP site)
-  router.get('/server-stats', (req, res) => {
-    const stats = statsService.getStats(client);
-    res.json(stats);
-  });
-
-  // GET /bot-status
-  router.get('/bot-status', (req, res) => {
-    res.json({
-      online: client.isReady(),
-      latency: client.ws.ping,
-      uptime: process.uptime()
-    });
-  });
-
-  // --- Protected Endpoints ---
-  router.use(auth);
-
-  // POST /create-subscription
-  router.post('/create-subscription', async (req, res) => {
-    try {
-      const { discordId, roleId, durationDays, lifetime } = req.body;
-      if (!discordId || !roleId) {
-        return res.status(400).json({ error: 'Missing discordId or roleId' });
-      }
-
-      const sub = await subscriptionService.createSubscription(client, { 
-        discordId, roleId, durationDays, lifetime 
-      });
-      res.json({ success: true, subscription: sub });
-    } catch (err) {
-      await logger.error(`API create-subscription error: ${err.message}`);
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // POST /extend-subscription
-  router.post('/extend-subscription', async (req, res) => {
-    try {
-      const { discordId, roleId, extraDays } = req.body;
-      const sub = await subscriptionService.extendSubscription(client, { 
-        discordId, roleId, extraDays 
-      });
-      res.json({ success: true, subscription: sub });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // POST /remove-subscription
-  router.post('/remove-subscription', async (req, res) => {
-    try {
-      const { discordId, roleId } = req.body;
-      const sub = await subscriptionService.removeSubscription(client, { discordId, roleId });
-      res.json({ success: true, message: 'Subscription removed' });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // POST /sync-memberships
-  router.post('/sync-memberships', async (req, res) => {
-    try {
-      const result = await subscriptionService.syncMemberships(client);
-      res.json({ success: true, result });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  return router;
+const days = z
+  .union([
+    z.number(),
+    z
+      .string()
+      .regex(/^[1-9]\d{0,3}$/)
+      .transform(Number),
+  ])
+  .pipe(z.int().min(1).max(3650));
+const identity = z.strictObject({ discordId: snowflake, roleId: snowflake });
+const schemas = {
+  create: z.union([
+    identity.extend({ lifetime: z.literal(true), durationDays: days.optional() }),
+    identity.extend({ lifetime: z.literal(false).optional(), durationDays: days }),
+  ]),
+  extend: identity.extend({ extraDays: days }),
+  remove: identity,
 };
+function limiter(limit) {
+  return rateLimit({
+    windowMs: 60000,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Rate limit exceeded' },
+  });
+}
+function createApp({ config, client, stats, memberships, dbReady = () => true }) {
+  const app = express();
+  app.disable('x-powered-by');
+  if (config.proxy) app.set('trust proxy', config.proxy);
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          'upgrade-insecure-requests': null,
+          'script-src': ["'self'"],
+          'style-src': ["'self'"],
+          'frame-ancestors': ["'none'"],
+        },
+      },
+    }),
+  );
+  app.get('/health', (_req, res) => res.type('text').send('OK'));
+  app.get('/ready', (_req, res) => {
+    const ready =
+      dbReady() &&
+      client.isReady() &&
+      [...config.guilds.keys()].every((id) => client.guilds.cache.get(id)?.available);
+    res.status(ready ? 200 : 503).json({ ready });
+  });
+  app.use(limiter(180));
+  app.use('/admin', express.static(path.join(__dirname, '../public'), { dotfiles: 'deny' }));
+  const publicCors = cors({ origin: config.origins, methods: ['GET'] });
+  const api = express.Router({ mergeParams: true });
+  api.use((req, res, next) => {
+    req.guild = config.guilds.get(req.params.guildId ?? config.primary);
+    if (!req.guild) return res.status(404).json({ error: 'Unknown guild' });
+    next();
+  });
+  api.get('/server-stats', publicCors, (req, res) => res.json(stats.get(req.guild.id)));
+  api.get('/bot-status', publicCors, (_req, res) =>
+    res.json({ online: client.isReady(), latency: client.ws.ping, uptime: process.uptime() }),
+  );
+  api.use(limiter(45), auth, express.json({ limit: '8kb', inflate: false }));
+  api.get('/summary', async (req, res) => {
+    const guildId = req.guild.id;
+    const [active, pending] = await Promise.all([
+      Subscription.countDocuments({
+        guildId,
+        active: true,
+        $or: [{ lifetime: true }, { expiresAt: { $gt: new Date() } }],
+      }),
+      Subscription.countDocuments({ guildId, pending: true }),
+    ]);
+    res.json({ guildId, active, pending, ...stats.get(guildId) });
+  });
+  for (const [action, schema] of Object.entries(schemas)) {
+    api.post('/' + action + '-subscription', async (req, res) => {
+      const input = schema.safeParse(req.body);
+      if (!input.success) throw new RequestError(400, 'Invalid subscription fields');
+      const subscription = await memberships.mutate(action, req.guild.id, input.data);
+      const pending = subscription.pending;
+      res.status(pending ? 202 : 200).json({
+        success: true,
+        pending,
+        ...(action === 'remove' ? { message: 'Subscription removed' } : { subscription }),
+      });
+    });
+  }
+  api.post('/sync-memberships', limiter(3), async (req, res) => {
+    if (!z.strictObject({}).safeParse(req.body ?? {}).success)
+      throw new RequestError(400, 'Expected empty body');
+    const result = await memberships.sweep(req.guild.id, { full: true });
+    res.json({ success: true, result });
+  });
+  app.use('/api/guilds/:guildId', api);
+  app.use('/', api);
+  app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use((err, req, res, _next) => {
+    if (err instanceof RequestError) return res.status(err.status).json({ error: err.message });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Body too large' });
+    if (err.type === 'entity.parse.failed' || err instanceof URIError)
+      return res.status(400).json({ error: 'Malformed request' });
+    if (err.status === 415) return res.status(415).json({ error: 'Unsupported encoding' });
+    logger.error('API_ERROR', req.guild?.id);
+    res.status(500).json({ error: 'Internal service error' });
+  });
+  return app;
+}
+module.exports = { createApp };

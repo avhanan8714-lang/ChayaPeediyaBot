@@ -1,38 +1,25 @@
-const Subscription = require('../models/Subscription');
-const subscriptionService = require('./subscriptionService');
 const logger = require('../utils/logger');
-
-const CHECK_INTERVAL = 5 * 60 * 1000; // 5 minutes
-
-async function checkExpiries(client) {
-  try {
-    const now = new Date();
-    const expiredSubs = await Subscription.find({
-      active: true,
-      lifetime: false,
-      expiresAt: { $lt: now }
+function scheduleExpiry(guilds, memberships, interval = 300000) {
+  let running;
+  function tick() {
+    if (running) return;
+    running = Promise.all(
+      [...guilds.keys()].map(async (id) => {
+        try {
+          await memberships.sweep(id);
+        } catch (e) {
+          if (e.status !== 409) logger.error('EXPIRY_FAILED', id);
+        }
+      }),
+    ).finally(() => {
+      running = undefined;
     });
-
-    if (expiredSubs.length > 0) {
-      console.log(`[ExpiryService] Found ${expiredSubs.length} expired subscriptions.`);
-      
-      for (const sub of expiredSubs) {
-        await subscriptionService.removeSubscription(client, {
-          discordId: sub.discordId,
-          roleId: sub.roleId
-        });
-        await logger.log('SUBSCRIPTION_EXPIRED', sub.discordId, `Subscription for role ${sub.roleId} has expired.`);
-      }
-    }
-  } catch (err) {
-    console.error('Error in ExpiryService:', err);
   }
+  tick();
+  const timer = setInterval(tick, interval);
+  return () => {
+    clearInterval(timer);
+    return running;
+  };
 }
-
-module.exports = {
-  init: (client) => {
-    checkExpiries(client);
-    setInterval(() => checkExpiries(client), CHECK_INTERVAL);
-    console.log('[ExpiryService] Initialized (Interval: 5m)');
-  }
-};
+module.exports = { scheduleExpiry };
